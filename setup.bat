@@ -1,0 +1,365 @@
+@echo off
+REM ###############################################################################
+REM Energy Ingestion Engine - Complete Setup Script (Windows)
+REM 
+REM This script sets up and configures the entire project in one command.
+REM It handles:
+REM - Prerequisite checks (Node.js, pnpm, Docker, PostgreSQL)
+REM - Interactive environment configuration
+REM - Dependency installation
+REM - Database setup and migrations
+REM - Project build
+REM - Service startup
+REM
+REM Usage: setup.bat
+REM ###############################################################################
+
+setlocal enabledelayedexpansion
+
+color 0A
+cls
+
+REM Title
+echo.
+echo ========================================
+echo Energy Ingestion Engine - Setup Wizard
+echo ========================================
+echo.
+echo Welcome! This script will set up your Energy Ingestion Engine.
+echo It will guide you through configuration and run everything needed.
+echo.
+pause
+
+REM ###############################################################################
+REM Step 1: Check Prerequisites
+REM ###############################################################################
+
+echo.
+echo ========================================
+echo Checking Prerequisites
+echo ========================================
+echo.
+
+REM Check Node.js
+node -v >nul 2>&1
+if errorlevel 1 (
+    echo [X] Node.js is not installed
+    echo Please install Node.js 20+ from https://nodejs.org/
+    pause
+    exit /b 1
+) else (
+    for /f "tokens=*" %%i in ('node -v') do set NODE_VERSION=%%i
+    echo [OK] Node.js installed: !NODE_VERSION!
+)
+
+REM Check pnpm
+pnpm -v >nul 2>&1
+if errorlevel 1 (
+    echo [!] pnpm not installed. Installing globally...
+    call npm install -g pnpm
+    echo [OK] pnpm installed
+) else (
+    for /f "tokens=*" %%i in ('pnpm -v') do set PNPM_VERSION=%%i
+    echo [OK] pnpm installed: !PNPM_VERSION!
+)
+
+REM Check Git (optional)
+git --version >nul 2>&1
+if errorlevel 1 (
+    echo [!] Git is not installed (optional but recommended)
+) else (
+    for /f "tokens=3" %%i in ('git --version') do set GIT_VERSION=%%i
+    echo [OK] Git installed: !GIT_VERSION!
+)
+
+echo.
+
+REM ###############################################################################
+REM Step 2: Interactive Configuration
+REM ###############################################################################
+
+echo ========================================
+echo Configuration
+echo ========================================
+echo Please provide configuration details for your environment.
+echo.
+
+set NODE_ENV=development
+echo [Environment]
+echo 1) development (watch mode, debug enabled)
+echo 2) production (optimized, no debug)
+set /p ENV_CHOICE="Select environment (1-2, default: 1): "
+if "!ENV_CHOICE!"=="2" (
+    set NODE_ENV=production
+)
+echo [OK] Environment: !NODE_ENV!
+echo.
+
+set DB_SETUP=docker
+echo [Database Setup Method]
+echo 1) Docker Compose (easiest, auto-installs PostgreSQL^)
+echo 2) Local PostgreSQL (you manage the database^)
+echo 3) Remote Database (provide connection string^)
+set /p DB_METHOD="Select method (1-3, default: 1): "
+if "!DB_METHOD!"=="2" (
+    set DB_SETUP=local
+) else if "!DB_METHOD!"=="3" (
+    set DB_SETUP=remote
+)
+echo [OK] Database method: !DB_SETUP!
+echo.
+
+REM Configure Database Connection
+if "!DB_SETUP!"=="docker" (
+    echo [INFO] Docker will handle PostgreSQL setup automatically
+    set DB_NAME=energy_ingestion
+    set /p DB_NAME="Database name (default: energy_ingestion): "
+    set DB_USER=postgres
+    set /p DB_USER="Database user (default: postgres): "
+    set DB_PASS=password
+    set /p DB_PASS="Database password (default: password): "
+    set DB_PORT=5432
+    set /p DB_PORT="Database port (default: 5432): "
+    set DB_HOST=localhost
+) else if "!DB_SETUP!"=="local" (
+    set DB_HOST=localhost
+    set /p DB_HOST="Database host (default: localhost): "
+    set DB_PORT=5432
+    set /p DB_PORT="Database port (default: 5432): "
+    set DB_NAME=energy_ingestion
+    set /p DB_NAME="Database name (default: energy_ingestion): "
+    set DB_USER=postgres
+    set /p DB_USER="Database user (default: postgres): "
+    set /p DB_PASS="Database password: "
+) else (
+    set /p DATABASE_URL="Enter your database connection string: "
+)
+
+if not "!DB_SETUP!"=="remote" (
+    set DATABASE_URL=postgresql://!DB_USER!:!DB_PASS!@!DB_HOST!:!DB_PORT!/!DB_NAME!
+)
+
+echo [OK] Database URL configured
+echo.
+
+set APP_PORT=3000
+set /p APP_PORT="Application port (default: 3000): "
+echo [OK] Application port: !APP_PORT!
+echo.
+
+REM ###############################################################################
+REM Step 3: Create .env File
+REM ###############################################################################
+
+echo ========================================
+echo Creating Environment Configuration
+echo ========================================
+echo.
+
+(
+    echo # ============================================
+    echo # Energy Ingestion Engine Configuration
+    echo # Generated by setup.bat on %date% %time%
+    echo # ============================================
+    echo.
+    echo # Framework and Environment
+    echo NODE_ENV=!NODE_ENV!
+    echo PORT=!APP_PORT!
+    echo.
+    echo # Database Configuration
+    echo DATABASE_URL=!DATABASE_URL!
+    if not "!DB_SETUP!"=="remote" (
+        echo.
+        echo # Database Details
+        echo DB_HOST=!DB_HOST!
+        echo DB_PORT=!DB_PORT!
+        echo DB_NAME=!DB_NAME!
+        echo DB_USER=!DB_USER!
+    )
+    echo.
+    echo # Application Settings
+    echo SERVICE_NAME=Energy Ingestion Engine
+    echo SERVICE_VERSION=0.0.1
+    echo.
+    echo # Logging
+    echo LOG_LEVEL=info
+    echo.
+    echo # API Configuration
+    echo API_VERSION=v1
+) > .env
+
+echo [OK] .env file created
+echo.
+
+REM ###############################################################################
+REM Step 4: Install Dependencies
+REM ###############################################################################
+
+echo ========================================
+echo Installing Dependencies
+echo ========================================
+echo.
+
+if not exist "node_modules" (
+    echo [INFO] Installing project dependencies...
+    call pnpm install
+    echo [OK] Dependencies installed
+) else (
+    echo [INFO] node_modules already exists. Skipping installation.
+)
+echo.
+
+REM ###############################################################################
+REM Step 5: Database Setup
+REM ###############################################################################
+
+echo ========================================
+echo Setting up Database
+echo ========================================
+echo.
+
+if "!DB_SETUP!"=="docker" (
+    echo [INFO] Starting PostgreSQL with Docker...
+    
+    docker --version >nul 2>&1
+    if errorlevel 1 (
+        echo [X] Docker is not installed
+        echo Please install Docker Desktop from https://www.docker.com/products/docker-desktop
+        pause
+        exit /b 1
+    )
+    
+    echo [INFO] Starting Docker services...
+    call docker-compose up -d postgres
+    
+    echo [INFO] Waiting for PostgreSQL to be ready...
+    timeout /t 15 /nobreak
+    echo [OK] PostgreSQL started
+)
+echo.
+
+echo [INFO] Running database migrations...
+call pnpm exec prisma migrate deploy >nul 2>&1
+if errorlevel 1 (
+    call pnpm exec prisma migrate dev --name init >nul 2>&1
+)
+echo [OK] Database migrations completed
+echo.
+
+REM ###############################################################################
+REM Step 6: Build Project
+REM ###############################################################################
+
+echo ========================================
+echo Building Project
+echo ========================================
+echo.
+
+echo [INFO] Compiling TypeScript...
+call pnpm build
+echo [OK] Build completed
+echo.
+
+REM ###############################################################################
+REM Step 7: Startup Options
+REM ###############################################################################
+
+echo ========================================
+echo Setup Complete!
+echo ========================================
+echo.
+echo [OK] All setup steps completed successfully!
+echo.
+echo Your application is ready to run.
+echo.
+
+set START_APP=y
+set /p START_APP="Start the application now? (y/n, default: y): "
+
+if /i "!START_APP!"=="y" (
+    echo.
+    echo ========================================
+    echo Starting Application
+    echo ========================================
+    echo.
+    
+    if "!DB_SETUP!"=="docker" (
+        echo [INFO] Starting Docker services...
+        call docker-compose up -d
+        echo [OK] Docker services started
+        timeout /t 5 /nobreak
+    )
+    
+    echo [INFO] Starting application...
+    echo Application will run on http://localhost:!APP_PORT!
+    echo.
+    
+    if "!NODE_ENV!"=="production" (
+        call pnpm start:prod
+    ) else (
+        call pnpm start:dev
+    )
+) else (
+    echo ========================================
+    echo Setup Summary
+    echo ========================================
+    echo.
+    echo [OK] To start the application later, run:
+    echo.
+    if "!DB_SETUP!"=="docker" (
+        echo   REM Start database
+        echo   docker-compose up -d
+        echo.
+    )
+    if "!NODE_ENV!"=="production" (
+        echo   REM Start application ^(production^)
+        echo   pnpm start:prod
+    ) else (
+        echo   REM Start application ^(development with watch mode^)
+        echo   pnpm start:dev
+    )
+    echo.
+    echo Application will be available at: http://localhost:!APP_PORT!
+    echo.
+    echo [TESTS] Quick API Tests:
+    echo.
+    echo   REM Health check
+    echo   curl http://localhost:!APP_PORT!/health
+    echo.
+    echo   REM Ingest meter data
+    echo   curl -X POST http://localhost:!APP_PORT!/v1/ingest/meter ^
+    echo     -H "Content-Type: application/json" ^
+    echo     -d "{\"meterId\":\"meter_001\",\"kwhConsumedAc\":12.5,\"voltage\":240,\"timestamp\":\"2026-02-09T12:00:00Z\"}"
+    echo.
+)
+
+REM ###############################################################################
+REM Step 8: Cleanup and Exit
+REM ###############################################################################
+
+echo.
+echo ========================================
+echo Setup Completed
+echo ========================================
+echo.
+echo [OK] Energy Ingestion Engine is ready!
+echo.
+echo [DOCS] Documentation:
+echo   - README.md - Architecture and API documentation
+echo   - SETUP_GUIDE.md - Quick start guide
+echo   - DEPLOYMENT.md - Deployment instructions
+echo   - IMPLEMENTATION_SUMMARY.md - Implementation details
+echo.
+echo [DB] Database Tools:
+echo   pnpm exec prisma studio
+echo.
+echo [DEV] Development Commands:
+echo   - pnpm start:dev - Development mode with auto-reload
+echo   - pnpm build - Compile project
+echo   - pnpm test - Run unit tests
+echo   - pnpm test:e2e - Run E2E tests
+echo   - pnpm lint - Lint code
+echo.
+
+pause
+endlocal

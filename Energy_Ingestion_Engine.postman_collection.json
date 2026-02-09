@@ -1,0 +1,122 @@
+{
+  "info": {
+    "name": "Energy Ingestion Engine API",
+    "description": "Complete API collection for the High-Scale Energy Ingestion System",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "item": [
+    {
+      "name": "Health",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": {
+          "raw": "{{base_url}}/health",
+          "host": ["{{base_url}}"],
+          "path": ["health"]
+        },
+        "description": "Check application health status"
+      }
+    },
+    {
+      "name": "Ingestion",
+      "item": [
+        {
+          "name": "Ingest Meter Telemetry",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"meterId\": \"meter_001\",\n  \"kwhConsumedAc\": 12.5,\n  \"voltage\": 240,\n  \"timestamp\": \"2024-02-09T12:00:00Z\"\n}"
+            },
+            "url": {
+              "raw": "{{base_url}}/v1/ingest/meter",
+              "host": ["{{base_url}}"],
+              "path": ["v1", "ingest", "meter"]
+            },
+            "description": "Ingest telemetry from smart meter (grid side)\n\n- meterId: Unique meter identifier\n- kwhConsumedAc: AC power consumption in kWh\n- voltage: Grid voltage reading\n- timestamp: UTC timestamp of reading"
+          }
+        },
+        {
+          "name": "Ingest Vehicle Telemetry",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"vehicleId\": \"vehicle_001\",\n  \"soc\": 85.5,\n  \"kwhDeliveredDc\": 10.2,\n  \"batteryTemp\": 25.3,\n  \"timestamp\": \"2024-02-09T12:00:00Z\"\n}"
+            },
+            "url": {
+              "raw": "{{base_url}}/v1/ingest/vehicle",
+              "host": ["{{base_url}}"],
+              "path": ["v1", "ingest", "vehicle"]
+            },
+            "description": "Ingest telemetry from EV charger/vehicle\n\n- vehicleId: Unique vehicle identifier\n- soc: State of Charge (0-100 %)\n- kwhDeliveredDc: DC power delivered to battery in kWh\n- batteryTemp: Battery temperature in Celsius\n- timestamp: UTC timestamp of reading"
+          }
+        }
+      ]
+    },
+    {
+      "name": "Analytics",
+      "item": [
+        {
+          "name": "Get Performance Metrics (24h)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/v1/analytics/performance/vehicle_001",
+              "host": ["{{base_url}}"],
+              "path": ["v1", "analytics", "performance", "vehicle_001"]
+            },
+            "description": "Get 24-hour performance summary for a vehicle\n\nReturns:\n- totalEnergyConsumedAc: Total AC power pulled from grid\n- totalEnergyDeliveredDc: Total DC power delivered to battery\n- efficiencyRatio: Efficiency % (DC/AC * 100)\n- averageBatteryTemp: Average battery temperature\n- sampleCount: Number of data points in 24h window"
+          }
+        },
+        {
+          "name": "Get Vehicle Status",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/v1/analytics/status/vehicle_001",
+              "host": ["{{base_url}}"],
+              "path": ["v1", "analytics", "status", "vehicle_001"]
+            },
+            "description": "Get current real-time status of a vehicle from operational store"
+          }
+        },
+        {
+          "name": "Get Efficiency Alerts",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/v1/analytics/alerts/efficiency",
+              "host": ["{{base_url}}"],
+              "path": ["v1", "analytics", "alerts", "efficiency"]
+            },
+            "description": "Get list of vehicles with efficiency < 85% (indicates potential hardware issues)"
+          }
+        }
+      ]
+    }
+  ],
+  "variable": [
+    {
+      "key": "base_url",
+      "value": "http://localhost:3000",
+      "type": "string"
+    }
+  ]
+}

@@ -1,0 +1,68 @@
+// This is your Prisma schema file,
+// learn more about it in the docs: https://pris.ly/d/prisma-schema
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+// Operational Store (Hot) - Current state of meter
+model Meter {
+  id                String    @id @default(cuid())
+  meterId           String    @unique
+  kwhConsumedAc     Float
+  voltage           Float
+  timestamp         DateTime  @db.Timestamp()
+  createdAt         DateTime  @default(now())
+  updatedAt         DateTime  @updatedAt
+
+  @@index([meterId])
+  @@index([timestamp])
+}
+
+// Historical Store (Cold) - Append-only meter readings
+model MeterHistory {
+  id                String    @id @default(cuid())
+  meterId           String
+  kwhConsumedAc     Float
+  voltage           Float
+  timestamp         DateTime  @db.Timestamp()
+  createdAt         DateTime  @default(now())
+
+  @@index([meterId])
+  @@index([timestamp])
+  @@index([createdAt])
+}
+
+// Operational Store (Hot) - Current state of vehicle/charger
+model Vehicle {
+  id                String    @id @default(cuid())
+  vehicleId         String    @unique
+  soc               Float     // State of Charge (0-100)
+  kwhDeliveredDc    Float
+  batteryTemp       Float
+  timestamp         DateTime  @db.Timestamp()
+  createdAt         DateTime  @default(now())
+  updatedAt         DateTime  @updatedAt
+
+  @@index([vehicleId])
+  @@index([timestamp])
+}
+
+// Historical Store (Cold) - Append-only vehicle readings
+model VehicleHistory {
+  id                String    @id @default(cuid())
+  vehicleId         String
+  soc               Float
+  kwhDeliveredDc    Float
+  batteryTemp       Float
+  timestamp         DateTime  @db.Timestamp()
+  createdAt         DateTime  @default(now())
+
+  @@index([vehicleId])
+  @@index([timestamp])
+  @@index([createdAt])
+}
